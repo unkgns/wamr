@@ -37,7 +37,7 @@ class MockAllocator
 
   protected:
     static int32_t alloc_count;
-    static void *my_malloc(int32_t size)
+    static void *my_malloc(size_t size)
     {
         if (alloc_count >= MaxAllocCount) {
             return nullptr;

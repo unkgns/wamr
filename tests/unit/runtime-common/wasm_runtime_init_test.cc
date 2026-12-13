@@ -27,6 +27,18 @@ wasm_runtime_create_exec_env_and_call_wasm(
 
 static char global_heap_buf[100 * 1024 * 1024] = { 0 };
 
+static void *
+os_malloc_adapter(size_t size)
+{
+    return os_malloc((unsigned)size);
+}
+
+static void *
+os_realloc_adapter(void *ptr, size_t size)
+{
+    return os_realloc(ptr, (unsigned)size);
+}
+
 static std::string CWD;
 static std::string MAIN_WASM = "/main.wasm";
 static std::string MAIN_AOT = "/main.aot";
@@ -140,8 +152,10 @@ TEST_F(wasm_runtime_init_test_suite, wasm_runtime_full_init)
 
     memset(&init_args, 0, sizeof(RuntimeInitArgs));
     init_args.mem_alloc_type = Alloc_With_Allocator;
-    init_args.mem_alloc_option.allocator.malloc_func = (void *)os_malloc;
-    init_args.mem_alloc_option.allocator.realloc_func = (void *)os_realloc;
+    init_args.mem_alloc_option.allocator.malloc_func =
+        (void *)os_malloc_adapter;
+    init_args.mem_alloc_option.allocator.realloc_func =
+        (void *)os_realloc_adapter;
     init_args.mem_alloc_option.allocator.free_func = (void *)os_free;
     EXPECT_EQ(true, wasm_runtime_full_init(&init_args));
     /* Use valid module, and runtime need to be proper inited */

@@ -47,7 +47,7 @@ static void *(*malloc_func)(
 #if WASM_MEM_ALLOC_WITH_USER_DATA != 0
     void *user_data,
 #endif
-    unsigned int size) = NULL;
+    size_t size) = NULL;
 
 static void *(*realloc_func)(
 #if WASM_MEM_ALLOC_WITH_USAGE != 0
@@ -56,7 +56,7 @@ static void *(*realloc_func)(
 #if WASM_MEM_ALLOC_WITH_USER_DATA != 0
     void *user_data,
 #endif
-    void *ptr, unsigned int size) = NULL;
+    void *ptr, size_t size) = NULL;
 
 static void (*free_func)(
 #if WASM_MEM_ALLOC_WITH_USAGE != 0
@@ -1608,12 +1608,18 @@ wasm_enlarge_memory_internal(WASMModuleInstanceCommon *module,
               <= GET_MAX_LINEAR_MEMORY_SIZE(memory->is_memory64));
 
 #if WASM_MEM_ALLOC_WITH_USAGE != 0
+#if SIZE_MAX < UINT64_MAX
+    if (total_size_new > SIZE_MAX) {
+        ret = false;
+        goto return_func;
+    }
+#endif
     if (!(memory_data_new =
               realloc_func(Alloc_For_LinearMemory, full_size_mmaped,
 #if WASM_MEM_ALLOC_WITH_USER_DATA != 0
                            allocator_user_data,
 #endif
-                           memory_data_old, total_size_new))) {
+                           memory_data_old, (size_t)total_size_new))) {
         ret = false;
         goto return_func;
     }
@@ -1975,11 +1981,16 @@ wasm_allocate_linear_memory(uint8 **data, bool is_shared_memory,
     if (map_size > 0) {
 #if WASM_MEM_ALLOC_WITH_USAGE != 0
         (void)wasm_mmap_linear_memory;
+#if SIZE_MAX < UINT64_MAX
+        if (*memory_data_size > SIZE_MAX) {
+            return BHT_ERROR;
+        }
+#endif
         if (!(*data = malloc_func(Alloc_For_LinearMemory,
 #if WASM_MEM_ALLOC_WITH_USER_DATA != 0
                                   allocator_user_data,
 #endif
-                                  *memory_data_size))) {
+                                  (size_t)*memory_data_size))) {
             return BHT_ERROR;
         }
 #else
