@@ -1906,6 +1906,12 @@ void
 wasm_deallocate_linear_memory(WASMMemoryInstance *memory_inst)
 {
     uint64 map_size;
+#ifndef OS_ENABLE_HW_BOUND_CHECK
+    const uint64 slack_bytes =
+        memory_inst->has_bound_check_slack ? 65536ULL : 0ULL;
+#else
+    const uint64 slack_bytes = 0ULL;
+#endif
 
     bh_assert(memory_inst);
     bh_assert(memory_inst->memory_data);
@@ -1922,37 +1928,59 @@ wasm_deallocate_linear_memory(WASMMemoryInstance *memory_inst)
         map_size = (uint64)memory_inst->num_bytes_per_page
                    * memory_inst->cur_page_count;
     }
+    if (map_size > 0) {
+        map_size += slack_bytes;
+    }
 #else
     map_size = 8 * (uint64)BH_GB;
 #endif
 
 #if WASM_MEM_ALLOC_WITH_USAGE != 0
     (void)map_size;
+    (void)slack_bytes;
     free_func(Alloc_For_LinearMemory,
 #if WASM_MEM_ALLOC_WITH_USER_DATA != 0
               allocator_user_data,
 #endif
               memory_inst->memory_data);
 #else
-    wasm_munmap_linear_memory(memory_inst->memory_data,
-                              memory_inst->memory_data_size, map_size);
+    wasm_munmap_linear_memory(
+        memory_inst->memory_data,
+        memory_inst->memory_data_size
+            + (memory_inst->memory_data_size > 0 ? slack_bytes : 0ULL),
+        map_size);
 #endif
 
     memory_inst->memory_data = NULL;
+    memory_inst->has_bound_check_slack = 0;
 }
 
 int
-wasm_allocate_linear_memory(uint8 **data, bool is_shared_memory,
-                            bool is_memory64, uint64 num_bytes_per_page,
-                            uint64 init_page_count, uint64 max_page_count,
-                            uint64 *memory_data_size)
+wasm_allocate_linear_memory_ex(uint8 **data, bool is_shared_memory,
+                               bool is_memory64, uint64 num_bytes_per_page,
+                               uint64 init_page_count, uint64 max_page_count,
+                               uint64 *memory_data_size, bool allow_bound_slack,
+                               bool *out_has_slack)
 {
     uint64 map_size, page_size;
+    uint64 slack_bytes = 0ULL;
 
     bh_assert(data);
     bh_assert(memory_data_size);
 
+    page_size = os_getpagesize();
+    *memory_data_size = init_page_count * num_bytes_per_page;
+
+    bh_assert(*memory_data_size <= GET_MAX_LINEAR_MEMORY_SIZE(is_memory64));
+    *memory_data_size = align_as_and_cast(*memory_data_size, page_size);
+
 #ifndef OS_ENABLE_HW_BOUND_CHECK
+    if (allow_bound_slack && !is_memory64 && init_page_count > 0
+        && init_page_count == max_page_count && *memory_data_size > 0
+        && *memory_data_size < 0x100000000ULL
+        && ((*memory_data_size & (*memory_data_size - 1)) == 0)) {
+        slack_bytes = 65536ULL;
+    }
 #if WASM_ENABLE_SHARED_MEMORY != 0
     if (is_shared_memory) {
         /* Allocate maximum memory size when memory is shared */
@@ -1963,7 +1991,11 @@ wasm_allocate_linear_memory(uint8 **data, bool is_shared_memory,
     {
         map_size = init_page_count * num_bytes_per_page;
     }
+    if (map_size > 0) {
+        map_size += slack_bytes;
+    }
 #else  /* else of OS_ENABLE_HW_BOUND_CHECK */
+    (void)allow_bound_slack;
     /* Totally 8G is mapped, the opcode load/store address range is 0 to 8G:
      *   ea = i + memarg.offset
      * both i and memarg.offset are u32 in range 0 to 4G
@@ -1972,17 +2004,16 @@ wasm_allocate_linear_memory(uint8 **data, bool is_shared_memory,
     map_size = 8 * (uint64)BH_GB;
 #endif /* end of OS_ENABLE_HW_BOUND_CHECK */
 
-    page_size = os_getpagesize();
-    *memory_data_size = init_page_count * num_bytes_per_page;
-
-    bh_assert(*memory_data_size <= GET_MAX_LINEAR_MEMORY_SIZE(is_memory64));
-    *memory_data_size = align_as_and_cast(*memory_data_size, page_size);
+    if (out_has_slack) {
+        *out_has_slack = false;
+    }
 
     if (map_size > 0) {
+        uint64 alloc_size = *memory_data_size + slack_bytes;
 #if WASM_MEM_ALLOC_WITH_USAGE != 0
         (void)wasm_mmap_linear_memory;
 #if SIZE_MAX < UINT64_MAX
-        if (*memory_data_size > SIZE_MAX) {
+        if (alloc_size > SIZE_MAX) {
             return BHT_ERROR;
         }
 #endif
@@ -1990,14 +2021,20 @@ wasm_allocate_linear_memory(uint8 **data, bool is_shared_memory,
 #if WASM_MEM_ALLOC_WITH_USER_DATA != 0
                                   allocator_user_data,
 #endif
-                                  (size_t)*memory_data_size))) {
+                                  (size_t)alloc_size))) {
             return BHT_ERROR;
         }
+        if (slack_bytes > 0) {
+            memset(*data + *memory_data_size, 0, (size_t)slack_bytes);
+        }
 #else
-        if (!(*data = wasm_mmap_linear_memory(map_size, *memory_data_size))) {
+        if (!(*data = wasm_mmap_linear_memory(map_size, alloc_size))) {
             return BHT_ERROR;
         }
 #endif
+        if (out_has_slack) {
+            *out_has_slack = (slack_bytes > 0);
+        }
     }
 
     /*
@@ -2007,4 +2044,15 @@ wasm_allocate_linear_memory(uint8 **data, bool is_shared_memory,
     bh_assert(((uintptr_t)*data & 0x7) == 0);
 
     return BHT_OK;
+}
+
+int
+wasm_allocate_linear_memory(uint8 **data, bool is_shared_memory,
+                            bool is_memory64, uint64 num_bytes_per_page,
+                            uint64 init_page_count, uint64 max_page_count,
+                            uint64 *memory_data_size)
+{
+    return wasm_allocate_linear_memory_ex(
+        data, is_shared_memory, is_memory64, num_bytes_per_page,
+        init_page_count, max_page_count, memory_data_size, false, NULL);
 }

@@ -753,6 +753,7 @@ aot_check_memory_overflow(AOTCompContext *comp_ctx, AOTFuncContext *func_ctx,
      * 2. In 32-bit target, offset and addr will be 32-bit
      *    2.1 offset + addr can overflow when it's memory32
      */
+    bool masked_pow2_safe = false;
     if (is_target_64bit) {
         if (!(offset_const = LLVMBuildZExt(comp_ctx->builder, offset_const,
                                            I64_TYPE, "offset_i64"))
@@ -760,6 +761,31 @@ aot_check_memory_overflow(AOTCompContext *comp_ctx, AOTFuncContext *func_ctx,
                                       "addr_i64"))) {
             aot_set_last_error("llvm build zero extend failed.");
             goto fail;
+        }
+        if (!is_memory64 && comp_ctx->enable_bound_check
+            && comp_ctx->enable_pow2_bounds_mask) {
+            uint32 mem_flags = comp_ctx->comp_data->memories[0].flags;
+            uint32 num_bytes_per_page =
+                comp_ctx->comp_data->memories[0].num_bytes_per_page;
+            uint32 init_page_count =
+                comp_ctx->comp_data->memories[0].init_page_count;
+            uint32 max_page_count =
+                comp_ctx->comp_data->memories[0].max_page_count;
+            uint64 mem_data_size = (uint64)num_bytes_per_page * init_page_count;
+            if ((mem_flags & 0x01) != 0 && init_page_count > 0
+                && init_page_count == max_page_count && mem_data_size > 0
+                && mem_data_size < 0x100000000ULL
+                && (mem_data_size & (mem_data_size - 1)) == 0
+                && (uint64)offset + (uint64)bytes <= 65536ULL) {
+                LLVMValueRef mask_const = I64_CONST(mem_data_size - 1);
+                CHECK_LLVM_CONST(mask_const);
+                if (!(addr = LLVMBuildAnd(comp_ctx->builder, addr, mask_const,
+                                          "addr_masked"))) {
+                    aot_set_last_error("llvm build and mask failed.");
+                    goto fail;
+                }
+                masked_pow2_safe = true;
+            }
         }
     }
 
@@ -806,7 +832,7 @@ aot_check_memory_overflow(AOTCompContext *comp_ctx, AOTFuncContext *func_ctx,
     }
 #endif
 
-    if (comp_ctx->enable_bound_check
+    if (comp_ctx->enable_bound_check && !masked_pow2_safe
         && !(is_local_of_aot_value
              && aot_checked_addr_list_find(func_ctx, local_idx_of_aot_value,
                                            offset, bytes))) {

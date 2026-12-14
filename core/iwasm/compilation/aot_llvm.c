@@ -2754,6 +2754,9 @@ aot_create_comp_context(const AOTCompData *comp_data, aot_comp_option_t option)
     if (option->enable_loop_suspend_check)
         comp_ctx->enable_loop_suspend_check = true;
 
+    if (option->enable_pow2_bounds_mask)
+        comp_ctx->enable_pow2_bounds_mask = true;
+
     if (option->enable_tail_call)
         comp_ctx->enable_tail_call = true;
 

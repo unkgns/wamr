@@ -467,6 +467,10 @@ typedef struct AOTCompContext {
     /* Emit volatile suspend/terminate flag polling on loop backedges */
     bool enable_loop_suspend_check;
 
+    /* Use branchless power-of-two base-address masking for fixed <4 GiB
+       memory32 accesses with offset + bytes <= 64 KiB */
+    bool enable_pow2_bounds_mask;
+
     /* Enable extended constant expression */
     bool enable_extended_const;
 

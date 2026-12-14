@@ -124,9 +124,12 @@ struct WASMMemoryInstance {
          0: non-shared memory, > 0: shared memory */
     bh_atomic_16_t ref_count;
 
-    /* Four-byte paddings to ensure the layout of WASMMemoryInstance is the same
-     * in both 64-bit and 32-bit */
-    uint8 _paddings[4];
+    /* Whether 64 KiB trailing bound-check slack was allocated */
+    uint8 has_bound_check_slack;
+
+    /* Three-byte paddings to ensure the layout of WASMMemoryInstance is the
+     * same in both 64-bit and 32-bit */
+    uint8 _paddings[3];
 
     /* Number bytes per page */
     uint32 num_bytes_per_page;

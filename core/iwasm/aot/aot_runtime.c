@@ -1109,9 +1109,11 @@ memory_instantiate(AOTModuleInstance *module_inst, AOTModuleInstance *parent,
     (void)max_memory_data_size;
 
     /* TODO: memory64 uses is_memory64 flag */
-    if (wasm_allocate_linear_memory(&p, is_shared_memory, is_memory64,
-                                    num_bytes_per_page, init_page_count,
-                                    max_page_count, &memory_data_size)
+    bool has_bound_check_slack = false;
+    if (wasm_allocate_linear_memory_ex(&p, is_shared_memory, is_memory64,
+                                       num_bytes_per_page, init_page_count,
+                                       max_page_count, &memory_data_size, true,
+                                       &has_bound_check_slack)
         != BHT_OK) {
         set_error_buf(error_buf, error_buf_size,
                       "allocate linear memory failed");
@@ -1119,6 +1121,7 @@ memory_instantiate(AOTModuleInstance *module_inst, AOTModuleInstance *parent,
     }
 
     memory_inst->module_type = Wasm_Module_AoT;
+    memory_inst->has_bound_check_slack = has_bound_check_slack ? 1 : 0;
     memory_inst->num_bytes_per_page = num_bytes_per_page;
     memory_inst->cur_page_count = init_page_count;
     memory_inst->max_page_count = max_page_count;

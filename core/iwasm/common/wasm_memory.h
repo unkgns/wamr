@@ -147,6 +147,13 @@ wasm_allocate_linear_memory(uint8 **data, bool is_shared_memory,
                             uint64 init_page_count, uint64 max_page_count,
                             uint64 *memory_data_size);
 
+int
+wasm_allocate_linear_memory_ex(uint8 **data, bool is_shared_memory,
+                               bool is_memory64, uint64 num_bytes_per_page,
+                               uint64 init_page_count, uint64 max_page_count,
+                               uint64 *memory_data_size, bool allow_bound_slack,
+                               bool *out_has_slack);
+
 #ifdef __cplusplus
 }
 #endif
