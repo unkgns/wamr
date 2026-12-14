@@ -339,18 +339,11 @@ aot_apply_llvm_new_pass_manager(AOTCompContext *comp_ctx, LLVMModuleRef module)
         ExitOnErr(PB.parsePassPipeline(MPM, Passes));
     }
     else {
-        FunctionPassManager FPM;
-
-        /* Apply Vectorize related passes for AOT mode */
-        FPM.addPass(LoopVectorizePass());
-        FPM.addPass(SLPVectorizerPass());
-        FPM.addPass(LoadStoreVectorizerPass());
-        FPM.addPass(VectorCombinePass());
-
         if (comp_ctx->enable_llvm_pgo || comp_ctx->use_prof_file) {
             /* LICM pass: loop invariant code motion, attempting to remove
                as much code from the body of a loop as possible. Experiments
                show it is good to enable it when pgo is enabled. */
+            FunctionPassManager FPM;
 #if LLVM_VERSION_MAJOR >= 15
             LICMOptions licm_opt;
             FPM.addPass(
@@ -358,14 +351,8 @@ aot_apply_llvm_new_pass_manager(AOTCompContext *comp_ctx, LLVMModuleRef module)
 #else
             FPM.addPass(createFunctionToLoopPassAdaptor(LICMPass(), true));
 #endif
+            MPM.addPass(createModuleToFunctionPassAdaptor(std::move(FPM)));
         }
-
-        /*
-        FPM.addPass(createFunctionToLoopPassAdaptor(LoopRotatePass()));
-        FPM.addPass(createFunctionToLoopPassAdaptor(SimpleLoopUnswitchPass()));
-        */
-
-        MPM.addPass(createModuleToFunctionPassAdaptor(std::move(FPM)));
 
         if (comp_ctx->llvm_passes) {
             ExitOnErr(PB.parsePassPipeline(MPM, comp_ctx->llvm_passes));
@@ -381,19 +368,7 @@ aot_apply_llvm_new_pass_manager(AOTCompContext *comp_ctx, LLVMModuleRef module)
             MPM.addPass(PB.buildO0DefaultPipeline(OL));
         }
         else {
-            if (!disable_llvm_lto) {
-                /* Apply LTO for AOT mode */
-                if (comp_ctx->comp_data->func_count >= 10
-                    || comp_ctx->enable_llvm_pgo || comp_ctx->use_prof_file)
-                    /* Add the pre-link optimizations if the func count
-                       is large enough or PGO is enabled */
-                    MPM.addPass(PB.buildLTOPreLinkDefaultPipeline(OL));
-                else
-                    MPM.addPass(PB.buildLTODefaultPipeline(OL, NULL));
-            }
-            else {
-                MPM.addPass(PB.buildPerModuleDefaultPipeline(OL));
-            }
+            MPM.addPass(PB.buildPerModuleDefaultPipeline(OL));
         }
 
         /* Run specific passes for AOT indirect mode in last since general
