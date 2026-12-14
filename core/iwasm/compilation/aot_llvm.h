@@ -461,6 +461,9 @@ typedef struct AOTCompContext {
     /* Enable LLVM PGO (Profile-Guided Optimization) */
     bool enable_llvm_pgo;
 
+    /* Emit strict constrained floating-point intrinsics */
+    bool enable_strict_fp;
+
     /* Enable extended constant expression */
     bool enable_extended_const;
 

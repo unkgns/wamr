@@ -958,7 +958,8 @@ compile_op_float_arithmetic(AOTCompContext *comp_ctx, AOTFuncContext *func_ctx,
 {
     switch (arith_op) {
         case FLOAT_ADD:
-            if (is_targeting_soft_float(comp_ctx, is_f32))
+            if (!comp_ctx->enable_strict_fp
+                || is_targeting_soft_float(comp_ctx, is_f32))
                 DEF_FP_BINARY_OP(
                     LLVMBuildFAdd(comp_ctx->builder, left, right, "fadd"),
                     "llvm build fadd fail.");
@@ -973,7 +974,8 @@ compile_op_float_arithmetic(AOTCompContext *comp_ctx, AOTFuncContext *func_ctx,
                     NULL);
             return true;
         case FLOAT_SUB:
-            if (is_targeting_soft_float(comp_ctx, is_f32))
+            if (!comp_ctx->enable_strict_fp
+                || is_targeting_soft_float(comp_ctx, is_f32))
                 DEF_FP_BINARY_OP(
                     LLVMBuildFSub(comp_ctx->builder, left, right, "fsub"),
                     "llvm build fsub fail.");
@@ -988,7 +990,8 @@ compile_op_float_arithmetic(AOTCompContext *comp_ctx, AOTFuncContext *func_ctx,
                     NULL);
             return true;
         case FLOAT_MUL:
-            if (is_targeting_soft_float(comp_ctx, is_f32))
+            if (!comp_ctx->enable_strict_fp
+                || is_targeting_soft_float(comp_ctx, is_f32))
                 DEF_FP_BINARY_OP(
                     LLVMBuildFMul(comp_ctx->builder, left, right, "fmul"),
                     "llvm build fmul fail.");
@@ -1003,7 +1006,8 @@ compile_op_float_arithmetic(AOTCompContext *comp_ctx, AOTFuncContext *func_ctx,
                     NULL);
             return true;
         case FLOAT_DIV:
-            if (is_targeting_soft_float(comp_ctx, is_f32))
+            if (!comp_ctx->enable_strict_fp
+                || is_targeting_soft_float(comp_ctx, is_f32))
                 DEF_FP_BINARY_OP(
                     LLVMBuildFDiv(comp_ctx->builder, left, right, "fdiv"),
                     "llvm build fdiv fail.");
@@ -1105,7 +1109,8 @@ compile_op_float_math(AOTCompContext *comp_ctx, AOTFuncContext *func_ctx,
                             NULL);
             return true;
         case FLOAT_SQRT:
-            if (is_targeting_soft_float(comp_ctx, is_f32)
+            if (!comp_ctx->enable_strict_fp
+                || is_targeting_soft_float(comp_ctx, is_f32)
                 || comp_ctx->disable_llvm_intrinsics)
                 DEF_FP_UNARY_OP(call_llvm_float_math_intrinsic(
                                     comp_ctx, func_ctx, is_f32,

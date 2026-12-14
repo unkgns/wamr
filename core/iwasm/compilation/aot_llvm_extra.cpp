@@ -31,6 +31,7 @@
 #include <llvm/IR/Module.h>
 #include <llvm/IR/Instructions.h>
 #include <llvm/IR/IntrinsicInst.h>
+#include <llvm/IR/Operator.h>
 #include <llvm/IR/PassManager.h>
 #include <llvm/Support/CommandLine.h>
 #include <llvm/Support/ErrorHandling.h>
@@ -318,6 +319,20 @@ aot_apply_llvm_new_pass_manager(AOTCompContext *comp_ctx, LLVMModuleRef module)
 #endif
 
     Module *M = reinterpret_cast<Module *>(module);
+    if (!comp_ctx->enable_strict_fp) {
+        FastMathFlags FMF;
+        FMF.setAllowContract(true);
+        FMF.setNoSignedZeros(true);
+        for (Function &F : *M) {
+            for (BasicBlock &BB : F) {
+                for (Instruction &I : BB) {
+                    if (isa<FPMathOperator>(&I)) {
+                        I.setFastMathFlags(FMF);
+                    }
+                }
+            }
+        }
+    }
     if (disable_llvm_lto) {
         for (Function &F : *M) {
             F.addFnAttr("disable-tail-calls", "true");
