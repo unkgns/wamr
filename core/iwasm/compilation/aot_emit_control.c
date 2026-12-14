@@ -978,7 +978,7 @@ aot_compile_op_br(AOTCompContext *comp_ctx, AOTFuncContext *func_ctx,
     }
 
     /* Terminate or suspend current thread only when this is a backward jump */
-    if (comp_ctx->enable_thread_mgr
+    if (comp_ctx->enable_thread_mgr && comp_ctx->enable_loop_suspend_check
         && block_dst->label_type == LABEL_TYPE_LOOP) {
         if (!check_suspend_flags(comp_ctx, func_ctx, true))
             return false;
@@ -1060,7 +1060,7 @@ aot_compile_conditional_br(AOTCompContext *comp_ctx, AOTFuncContext *func_ctx,
 
     /* Terminate or suspend current thread only when this is
        a backward jump */
-    if (comp_ctx->enable_thread_mgr
+    if (comp_ctx->enable_thread_mgr && comp_ctx->enable_loop_suspend_check
         && block_dst->label_type == LABEL_TYPE_LOOP) {
         if (!check_suspend_flags(comp_ctx, func_ctx, true))
             return false;
@@ -1266,7 +1266,8 @@ aot_compile_op_br_table(AOTCompContext *comp_ctx, AOTFuncContext *func_ctx,
             }
         }
 
-        if (comp_ctx->enable_thread_mgr) {
+        if (comp_ctx->enable_thread_mgr
+            && comp_ctx->enable_loop_suspend_check) {
             for (i = 0; i <= br_count; i++) {
                 target_block = get_target_block(func_ctx, br_depths[i]);
                 if (!target_block)
@@ -1508,7 +1509,7 @@ commit_gc_and_check_suspend_flags(AOTCompContext *comp_ctx,
 
     /* Terminate or suspend current thread only when this is
        a backward jump */
-    if (comp_ctx->enable_thread_mgr
+    if (comp_ctx->enable_thread_mgr && comp_ctx->enable_loop_suspend_check
         && block_dst->label_type == LABEL_TYPE_LOOP) {
         if (!check_suspend_flags(comp_ctx, func_ctx, true))
             return false;

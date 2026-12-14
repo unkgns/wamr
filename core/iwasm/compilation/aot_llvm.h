@@ -464,6 +464,9 @@ typedef struct AOTCompContext {
     /* Emit strict constrained floating-point intrinsics */
     bool enable_strict_fp;
 
+    /* Emit volatile suspend/terminate flag polling on loop backedges */
+    bool enable_loop_suspend_check;
+
     /* Enable extended constant expression */
     bool enable_extended_const;
 
