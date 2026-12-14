@@ -165,11 +165,16 @@ aot_check_simd_compatibility(LLVMTargetMachineRef target_machine)
        the host does support it. */
     const llvm::TargetMachine *targetMachine =
         reinterpret_cast<llvm::TargetMachine *>(target_machine);
+#if LLVM_VERSION_MAJOR >= 23
+    const llvm::MCSubtargetInfo *subTargetInfo =
+        &targetMachine->getMCSubtargetInfo();
+#else
     const llvm::MCSubtargetInfo *subTargetInfo =
         targetMachine->getMCSubtargetInfo();
     if (subTargetInfo == nullptr) {
         return false;
     }
+#endif
 
     switch (targetMachine->getTargetTriple().getArch()) {
         case llvm::Triple::x86_64:
