@@ -163,9 +163,9 @@ simd_integer_narrow_common(AOTCompContext *comp_ctx, AOTFuncContext *func_ctx,
      * Regardless of the whether the operation is signed or unsigned, the input
      * lanes are interpreted as signed integers.
      */
-    if (!(vec1 = simd_saturate(comp_ctx, func_ctx, e_sat_i16x8, vec1, min, max,
+    if (!(vec1 = simd_saturate(comp_ctx, func_ctx, itype, vec1, min, max,
                                true))
-        || !(vec2 = simd_saturate(comp_ctx, func_ctx, e_sat_i16x8, vec2, min,
+        || !(vec2 = simd_saturate(comp_ctx, func_ctx, itype, vec2, min,
                                   max, true))) {
         return false;
     }
